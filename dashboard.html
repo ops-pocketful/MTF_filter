@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MTF Live Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #070910;
+  --s1:       #0e1117;
+  --s2:       #161b25;
+  --s3:       #1e2535;
+  --border:   rgba(255,255,255,.07);
+  --border2:  rgba(255,255,255,.13);
+  --text:     #dde1eb;
+  --muted:    #5a6480;
+  --accent:   #4f8ef7;
+  --green:    #26d97f;
+  --green-bg: rgba(38,217,127,.08);
+  --red:      #f75e5e;
+  --red-bg:   rgba(247,94,94,.08);
+  --yellow:   #f5c842;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;min-height:100vh;overflow-x:hidden}
+
+/* header */
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--s1);position:sticky;top:0;z-index:100}
+.logo{font-family:var(--mono);font-size:12px;font-weight:500;color:var(--accent);letter-spacing:.1em}
+.tag{font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:3px;font-weight:500;letter-spacing:.06em}
+.tag-mtf{background:rgba(79,142,247,.15);color:#7eb3ff;border:1px solid rgba(79,142,247,.25)}
+.tag-nse{background:rgba(38,217,127,.12);color:#52e89d;border:1px solid rgba(38,217,127,.2)}
+.hdr-right{display:flex;align-items:center;gap:10px;margin-left:auto}
+.conn{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.dot.live{background:var(--green);animation:glow 2s infinite}
+.dot.err{background:var(--red)}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(38,217,127,.5)}50%{box-shadow:0 0 0 4px rgba(38,217,127,0)}}
+#hdr-time{font-family:var(--mono);font-size:10px;color:var(--muted)}
+
+/* metrics */
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--border)}
+.metric{padding:14px 18px;border-right:1px solid var(--border);position:relative;overflow:hidden}
+.metric:last-child{border-right:none}
+.metric::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:transparent;transition:background .3s}
+.metric.buy-metric::after{background:var(--green)}
+.metric.sell-metric::after{background:var(--red)}
+.metric.val-metric::after{background:var(--accent)}
+.m-label{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:5px}
+.m-val{font-family:var(--mono);font-size:22px;font-weight:500;transition:color .25s}
+.m-val.bump{animation:bump .35s ease}
+@keyframes bump{0%{transform:scale(1.08)}100%{transform:scale(1)}}
+.m-val.g{color:var(--green)}.m-val.r{color:var(--red)}.m-val.a{color:var(--accent)}
+.m-sub{font-size:10px;color:var(--muted);margin-top:2px;font-family:var(--mono)}
+
+/* toolbar */
+.toolbar{display:flex;gap:6px;padding:8px 16px;background:var(--s1);border-bottom:1px solid var(--border);align-items:center;flex-wrap:wrap}
+.toolbar select,.toolbar input{background:var(--s2);border:1px solid var(--border2);color:var(--text);border-radius:4px;padding:4px 8px;font-size:11px;font-family:var(--mono);height:28px;outline:none}
+.toolbar input{width:190px}
+.toolbar select:focus,.toolbar input:focus{border-color:var(--accent)}
+.tbtn{height:28px;padding:0 10px;background:var(--s2);border:1px solid var(--border2);color:var(--muted);border-radius:4px;font-size:10px;font-family:var(--mono);cursor:pointer;letter-spacing:.04em;transition:all .15s}
+.tbtn:hover{color:var(--text);border-color:var(--border2)}
+.tbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#rc{margin-left:auto;font-size:10px;font-family:var(--mono);color:var(--muted)}
+
+/* table */
+.tw{overflow:auto;height:calc(100vh - 186px)}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+thead{position:sticky;top:0;z-index:5}
+th{background:var(--s2);color:var(--muted);font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:.08em;font-weight:500;padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{color:var(--text)}
+th.asc::after{content:' ▲';color:var(--accent)}
+th.desc::after{content:' ▼';color:var(--accent)}
+tr{border-bottom:1px solid var(--border);transition:background .1s}
+tr:hover td{background:var(--s2)}
+tr.new td{animation:flash .6s ease}
+@keyframes flash{from{background:rgba(79,142,247,.18)}to{background:transparent}}
+td{padding:7px 10px;white-space:nowrap;vertical-align:middle}
+td.mo{font-family:var(--mono);font-size:11px}
+td.mu{color:var(--muted);font-family:var(--mono);font-size:10px}
+
+.pill{display:inline-flex;align-items:center;padding:1px 8px;border-radius:3px;font-family:var(--mono);font-size:9px;font-weight:500;letter-spacing:.07em}
+.pb{background:var(--green-bg);color:var(--green);border:1px solid rgba(38,217,127,.25)}
+.ps{background:var(--red-bg);color:var(--red);border:1px solid rgba(247,94,94,.25)}
+.sc{color:var(--green);font-family:var(--mono);font-size:10px;font-weight:500}
+.sr{color:var(--red);font-family:var(--mono);font-size:10px;font-weight:500}
+.sym{font-family:var(--mono);font-weight:500;color:#7eb3ff;font-size:11px}
+.empty{text-align:center;padding:60px;color:var(--muted);font-family:var(--mono);font-size:11px;line-height:2.2}
+.empty b{color:var(--text);font-size:13px;display:block;margin-bottom:6px}
+
+/* toast */
+#toast{position:fixed;bottom:20px;right:20px;background:var(--s3);border:1px solid var(--border2);border-left:3px solid var(--green);color:var(--text);font-family:var(--mono);font-size:11px;padding:10px 14px;border-radius:6px;opacity:0;transform:translateY(10px);transition:all .3s;pointer-events:none;z-index:999;max-width:340px}
+#toast.show{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">MTF MONITOR</div>
+  <span class="tag tag-mtf">MARGIN TRADING</span>
+  <span class="tag tag-nse">NSE</span>
+  <div class="hdr-right">
+    <div class="conn"><div class="dot" id="dot"></div><span id="conn-txt">Connecting…</span></div>
+    <div id="hdr-time">—</div>
+  </div>
+</header>
+
+<div class="metrics">
+  <div class="metric">
+    <div class="m-label">Total orders</div>
+    <div class="m-val" id="m-tot">0</div>
+    <div class="m-sub">all MTF</div>
+  </div>
+  <div class="metric buy-metric">
+    <div class="m-label">Buy</div>
+    <div class="m-val g" id="m-buy">0</div>
+    <div class="m-sub" id="m-buy-v">₹0</div>
+  </div>
+  <div class="metric sell-metric">
+    <div class="m-label">Sell</div>
+    <div class="m-val r" id="m-sel">0</div>
+    <div class="m-sub" id="m-sel-v">₹0</div>
+  </div>
+  <div class="metric val-metric">
+    <div class="m-label">Gross value</div>
+    <div class="m-val a" id="m-val">₹0</div>
+    <div class="m-sub">total traded</div>
+  </div>
+  <div class="metric">
+    <div class="m-label">Clients</div>
+    <div class="m-val" id="m-cli">0</div>
+    <div class="m-sub">unique today</div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <select id="f-side" onchange="render()">
+    <option value="">All sides</option>
+    <option value="BUY">Buy</option>
+    <option value="SELL">Sell</option>
+  </select>
+  <select id="f-status" onchange="render()">
+    <option value="">All statuses</option>
+    <option value="COMPLETED">Completed</option>
+    <option value="REJECTED">Rejected</option>
+  </select>
+  <select id="f-device" onchange="render()">
+    <option value="">All devices</option>
+    <option value="android">Android</option>
+    <option value="ANDROID">Android (caps)</option>
+    <option value="web">Web</option>
+    <option value="ios">iOS</option>
+  </select>
+  <select id="f-type" onchange="render()">
+    <option value="">All types</option>
+    <option value="MARKET">Market</option>
+    <option value="LIMIT">Limit</option>
+  </select>
+  <input id="f-q" placeholder="Search symbol, client…" oninput="render()">
+  <button class="tbtn" id="btn-p" onclick="togglePause()">⏸ Pause</button>
+  <button class="tbtn" onclick="clearAll()">✕ Clear</button>
+  <span id="rc">0 orders</span>
+</div>
+
+<div class="tw">
+  <table>
+    <thead><tr>
+      <th onclick="sort('id')">#</th>
+      <th onclick="sort('time')">Time</th>
+      <th onclick="sort('client_id')">Client</th>
+      <th onclick="sort('symbol')">Symbol</th>
+      <th onclick="sort('side')">Side</th>
+      <th onclick="sort('order_type')">Type</th>
+      <th onclick="sort('filled_qty')" style="text-align:right">Qty</th>
+      <th onclick="sort('avg_price')" style="text-align:right">Avg price</th>
+      <th onclick="sort('value')" style="text-align:right">Value ₹</th>
+      <th onclick="sort('device')">Device</th>
+      <th onclick="sort('exchange')">Exch</th>
+      <th onclick="sort('status')">Status</th>
+      <th onclick="sort('mode')">Mode</th>
+      <th>OMS ID</th>
+      <th>Exch Order ID</th>
+    </tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+// WebSocket connects to port 8080, HTTP dashboard served on 8081
+const WS_PORT = location.port ? parseInt(location.port) - 1 : 8080;
+const WS_URL  = `ws://${location.hostname}:${WS_PORT}`;
+
+// ── State ───────────────────────────────────────────────────────────────────
+let orders = [], paused = false, sortCol = 'id', sortDir = -1, newSet = new Set(), ws;
+
+// ── WebSocket ────────────────────────────────────────────────────────────────
+function connect() {
+  ws = new WebSocket(WS_URL);
+  ws.onopen = () => setConn('live', 'Live');
+  ws.onmessage = e => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'order') {
+        orders.unshift(msg.data);
+        newSet.add(msg.data.id);
+        updateMetrics();
+        if (!paused) render();
+        updateTime();
+        showToast(msg.data);
+      }
+    } catch(_) {}
+  };
+  ws.onerror = ws.onclose = () => {
+    setConn('err', 'Reconnecting…');
+    setTimeout(connect, 3000);
+  };
+}
+
+function setConn(cls, txt) {
+  document.getElementById('dot').className = 'dot ' + cls;
+  document.getElementById('conn-txt').textContent = txt;
+}
+function updateTime() {
+  document.getElementById('hdr-time').textContent = 'Last: ' + new Date().toLocaleTimeString('en-IN');
+}
+
+// ── Metrics ──────────────────────────────────────────────────────────────────
+function inr(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+function inrp(n) { return '₹' + n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+function updateMetrics() {
+  const buy  = orders.filter(o=>o.side==='BUY');
+  const sell = orders.filter(o=>o.side==='SELL');
+  const tv   = orders.reduce((s,o)=>s+o.value,0);
+  const bv   = buy.reduce((s,o)=>s+o.value,0);
+  const sv   = sell.reduce((s,o)=>s+o.value,0);
+  const cli  = new Set(orders.map(o=>o.client_id)).size;
+
+  bump('m-tot', orders.length);
+  bump('m-buy', buy.length);
+  bump('m-sel', sell.length);
+  bump('m-cli', cli);
+  document.getElementById('m-val').textContent   = inr(tv);
+  document.getElementById('m-buy-v').textContent = inr(bv);
+  document.getElementById('m-sel-v').textContent = inr(sv);
+}
+
+function bump(id, val) {
+  const el = document.getElementById(id);
+  el.textContent = val;
+  el.classList.remove('bump');
+  void el.offsetWidth;
+  el.classList.add('bump');
+}
+
+// ── Table ────────────────────────────────────────────────────────────────────
+function filtered() {
+  const fs = document.getElementById('f-side').value;
+  const fst= document.getElementById('f-status').value;
+  const fd = document.getElementById('f-device').value;
+  const ft = document.getElementById('f-type').value;
+  const fq = document.getElementById('f-q').value.toLowerCase();
+  return orders.filter(o=>{
+    if(fs  && o.side   !== fs)  return false;
+    if(fst && o.status !== fst) return false;
+    if(fd  && o.device.toLowerCase() !== fd.toLowerCase()) return false;
+    if(ft  && o.order_type !== ft)  return false;
+    if(fq  && !o.symbol.toLowerCase().includes(fq) &&
+              !o.client_id.toLowerCase().includes(fq) &&
+              !o.login_id.toLowerCase().includes(fq)) return false;
+    return true;
+  });
+}
+
+function sort(col) {
+  sortDir = (sortCol === col) ? -sortDir : -1;
+  sortCol = col;
+  render();
+}
+
+function render() {
+  let rows = filtered();
+  rows.sort((a,b)=>{
+    let av=a[sortCol]??'', bv=b[sortCol]??'';
+    if(typeof av==='number') return (av-bv)*sortDir;
+    return String(av).localeCompare(String(bv))*sortDir;
+  });
+  document.getElementById('rc').textContent = rows.length + ' orders';
+
+  // update sort indicators
+  document.querySelectorAll('th').forEach(th=>{
+    th.classList.remove('asc','desc');
+    const col = th.getAttribute('onclick')?.match(/sort\('(.+?)'\)/)?.[1];
+    if(col===sortCol) th.classList.add(sortDir===-1?'desc':'asc');
+  });
+
+  const tb = document.getElementById('tb');
+  if(!rows.length){
+    tb.innerHTML=`<tr><td colspan="15"><div class="empty"><b>No orders yet</b>Waiting for MTF trades…<br>Make sure server.py is running.</div></td></tr>`;
+    return;
+  }
+  tb.innerHTML = rows.map(o=>{
+    const isNew = newSet.has(o.id);
+    const dev = o.device?.toLowerCase();
+    const devTxt = dev==='android'||dev==='ANDROID'.toLowerCase() ? 'Android'
+                 : dev==='web' ? 'Web'
+                 : dev==='ios' ? 'iOS' : o.device||'-';
+    const stCls = o.status==='COMPLETED'?'sc':o.status==='REJECTED'?'sr':'';
+    return `<tr class="${isNew?'new':''}">
+      <td class="mu">${o.id}</td>
+      <td class="mu">${o.time}</td>
+      <td class="mo">${o.client_id||o.login_id}</td>
+      <td><span class="sym">${o.symbol}</span></td>
+      <td><span class="pill ${o.side==='BUY'?'pb':'ps'}">${o.side}</span></td>
+      <td class="mu">${o.order_type}</td>
+      <td class="mo" style="text-align:right">${o.filled_qty.toLocaleString('en-IN')}</td>
+      <td class="mo" style="text-align:right">${inrp(o.avg_price)}</td>
+      <td class="mo" style="text-align:right;font-weight:500">${inr(o.value)}</td>
+      <td style="font-size:11px;color:var(--muted)">${devTxt}</td>
+      <td class="mu">${o.exchange}</td>
+      <td class="${stCls}">${o.status}</td>
+      <td class="mu">${o.mode||'-'}</td>
+      <td class="mu">${o.oms_order_id}</td>
+      <td class="mu" style="font-size:9px">${o.exchange_order_id}</td>
+    </tr>`;
+  }).join('');
+  newSet.clear();
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(o) {
+  const t = document.getElementById('toast');
+  const sign = o.side==='BUY' ? '+' : '-';
+  t.textContent = `${sign} ${o.symbol} | ${o.client_id} | ${o.side} ${o.filled_qty} @ ₹${o.avg_price.toFixed(2)}`;
+  t.style.borderLeftColor = o.side==='BUY' ? 'var(--green)' : 'var(--red)';
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 3500);
+}
+
+// ── Controls ──────────────────────────────────────────────────────────────────
+function togglePause() {
+  paused = !paused;
+  const btn = document.getElementById('btn-p');
+  btn.textContent = paused ? '▶ Resume' : '⏸ Pause';
+  btn.classList.toggle('on', paused);
+  if(!paused) render();
+}
+function clearAll() {
+  orders=[]; newSet.clear(); updateMetrics(); render();
+}
+
+connect();
+</script>
+</body>
+</html>
